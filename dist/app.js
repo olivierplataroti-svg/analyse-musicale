@@ -104,7 +104,7 @@ function chordDialog(index=state.selected) {
   render();
   const measure=m(),custom=saved.markers[piece.id]?.chords?.[index];
   const rows=custom ?? [...measure.chords.map(c=>({time:c.time,symbol:c.label})),...(measure.noChordTimes??[]).map(time=>({time,symbol:'N.C.'}))].sort((a,b)=>a.time-b.time);
-  dialog('Modifier les accords',`<form class="dialog-form" id="chord-form"><p><strong>Mesure ${esc(measure.number)}</strong> · ${measure.beats}/${measure.beatType}</p><p class="hint">Indique le temps de départ de chaque accord. Exemples : C, F7, B♭maj7, Dm7♭5, G7(♯5), C/E, N.C.</p><div class="chord-edit-list" id="chord-rows">${chordRows(measure,rows)}</div><button type="button" class="button outline" data-dialog="add-chord">Ajouter un accord</button><p class="hint">Retire toutes les lignes pour laisser la mesure sans chiffrage. Les notes et le rythme sont conservés.</p><p class="dialog-error" role="alert"></p><div class="dialog-actions"><button class="button outline" type="submit" name="original" ${custom===undefined?'disabled':''}>Chiffrage d’origine</button><button class="button primary" type="submit">Enregistrer</button></div></form>`);
+  dialog(measure.chords.length?'Modifier les accords':'Ajouter un accord',`<form class="dialog-form" id="chord-form"><p><strong>Mesure ${esc(measure.number)}</strong> · ${measure.beats}/${measure.beatType}</p><p class="hint">Indique le temps de départ de chaque accord. Exemples : C, F7, B♭maj7, Dm7♭5, G7(♯5), C/E, N.C.</p><div class="chord-edit-list" id="chord-rows">${chordRows(measure,rows.length?rows:[{time:0,symbol:''}])}</div><button type="button" class="button outline" data-dialog="add-chord">Ajouter un accord</button><p class="hint">Retire toutes les lignes pour laisser la mesure sans chiffrage. Les notes et le rythme sont conservés.</p><p class="dialog-error" role="alert"></p><div class="dialog-actions"><button class="button outline" type="submit" name="original" ${custom===undefined?'disabled':''}>Chiffrage d’origine</button><button class="button primary" type="submit">Enregistrer</button></div></form>`);
 }
 function revisedBoundaries(phrases,previous,incoming) {
   return phrases.map(phrase=>{
@@ -215,8 +215,12 @@ function render() {
   $('title').textContent=displayTitle(piece.title);
   $('title').title=piece.title;
   $('score-edit-tools').hidden=state.review;
-  $('edit-chords').textContent='Modifier les accords · mesure '+m().number;
-  $('chord-edit-hint').textContent=piece.kind==='score'?'Touche un accord sur la portée pour le modifier.':'Sélectionne une mesure pour modifier ses accords.';
+  $('edit-chords').textContent=(m().chords.length?'Modifier les accords':'Ajouter un accord')+' · mesure '+m().number;
+  $('edit-chords').classList.toggle('primary',!m().chords.length);
+  $('edit-chords').classList.toggle('outline',!!m().chords.length);
+  $('chord-edit-hint').textContent=m().chords.length
+    ? piece.kind==='score'?'Touche un accord sur la portée pour le modifier.':'Sélectionne une mesure pour modifier ses accords.'
+    :'Cette mesure n’a pas d’accord. Tu peux ajouter ton propre chiffrage.';
   $('kind').textContent=['demo','jazz-study'].includes(piece.id)?'Partition de démonstration':piece.kind==='grid'?kindName[piece.feel] || '':'Partition importée';
   $('kind').hidden=!$('kind').textContent;
   const first=piece.measures[0];
@@ -386,7 +390,8 @@ function renderDetail() {
   } else if (state.layer==='harmony') {
     const e=events.find(item=>item.id===state.eventId)||events.find(item=>item.start<=state.selected&&item.end>=state.selected);
     const alternatives=events.filter(item=>item.id!==e?.id && item.start<=state.selected && item.end>=state.selected);
-    const extra=alternatives.length?`<div class="event-list">${alternatives.map(item=>`<button class="button outline small" data-event="${item.id}">${esc(item.name)}</button>`).join('')}</div>`:'';
+    const extra=(alternatives.length?`<div class="event-list">${alternatives.map(item=>`<button class="button outline small" data-event="${item.id}">${esc(item.name)}</button>`).join('')}</div>`:'')+
+      `<div class="detail-actions"><button class="button outline small" data-action="edit-chords">${icon('edit')}${m().chords.length?'Modifier les accords':'Ajouter un accord'} · mesure ${esc(m().number)}</button></div>`;
     if (e) html=panel({tag:e.tag,tone:e.tone,title:e.name,location:spanLabel(e.start,e.end),description:e.description,
       facts:[...(e.chorus?[['Accord',e.sequence],['Forme',`${e.center} · chorus ${e.chorus} de ${e.chorusLength} mesures`]]:
         [['Accords',e.sequence],[e.name==='Anatole'?'Dominante':'Arrivée',e.arrival],...(e.center?[['Centre tonal',e.center]]:[])]),
@@ -395,7 +400,7 @@ function renderDetail() {
       const facts=m().chords.map(c=>['Temps '+beatLabel(m(),c.time),c.label+(c.inferred?' · estimé':'')]);
       if (m().key) facts.unshift(['Tonalité',m().key.label]);
       if (m().repeat.length) facts.push(['Reprise',m().repeat.join(' · ')]);
-      html=panel({title:'Accords de la mesure',location:spanLabel(state.selected,state.selected),description:m().chords.length?'Explore les mesures colorées pour suivre les enchaînements.':'Les notes disponibles ne permettent pas de proposer un accord pour cette mesure.',facts,extra});
+      html=panel({title:'Accords de la mesure',location:spanLabel(state.selected,state.selected),description:m().chords.length?'Explore les mesures colorées pour suivre les enchaînements.':'Aucun accord n’est indiqué pour cette mesure. Ajoute le chiffrage de ton choix.',facts,extra});
     }
   } else if (state.layer==='rhythm') {
     const measure=m(),offset=pickupOffset(measure,state.selected),r=rhythmData(measure,offset);
@@ -966,6 +971,7 @@ $('detail').addEventListener('click',e=>{
   if (btn.dataset.reviewPhrase) {selectPhrase(btn.dataset.reviewPhrase);return;}
   if (btn.dataset.event) {selectEvent(btn.dataset.event);return;}
   if (btn.dataset.action==='edit-form') formDialog();
+  if (btn.dataset.action==='edit-chords') chordDialog();
   if (btn.dataset.action==='add-motif') motifDialog();
   if (btn.dataset.action==='edit-motif') motifDialog(matchSelection());
   if (btn.dataset.action==='remove-motif') {
