@@ -36,7 +36,7 @@
     <div class="work-head">
       <div>
         <div class="kicker" id="kind">Partition de démonstration</div>
-        <h1 id="title">Petit prélude en do</h1>
+        <div class="title-line"><h1 id="title">Petit prélude en do</h1><button type="button" class="button icon-button" id="edit-title" aria-label="Modifier le titre" title="Modifier le titre"><svg aria-hidden="true"><use href="#edit"/></svg></button></div>
         <div class="metadata" id="meta">Piano <span>·</span> Do majeur <span>·</span> 4/4 <span>·</span> 12 mesures</div>
         <button type="button" class="tonality-summary" id="tonality" aria-label="Détail et réglage de la tonalité"></button>
       </div>
@@ -67,6 +67,7 @@
           <div class="area-label"><span id="phrase-heading">Phrases mélodiques</span><button type="button" class="button small" id="phrase-colors" aria-label="Couleurs des phrases"><svg aria-hidden="true"><use href="#palette"/></svg>Couleurs</button></div>
           <div id="phrase-strip" class="form" role="group" aria-labelledby="phrase-heading"></div>
         </div>
+        <div class="score-edit-tools" id="score-edit-tools"><button type="button" class="button outline small" id="edit-chords"><svg aria-hidden="true"><use href="#edit"/></svg>Modifier les accords</button><span id="chord-edit-hint">Touche un accord sur la portée pour le modifier.</span></div>
         <div class="score-scroll" id="score-scroll">
           <div id="score" aria-label="Partition" aria-busy="true"><p class="loading">Préparation de la partition…</p></div>
         </div>

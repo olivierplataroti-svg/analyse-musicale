@@ -61,6 +61,7 @@ function fromName(token, time = 0) {
   const sixth = /6/.test(suffix) && !/(?:b|#)6/.test(suffix) ? 9 : null;
   return {root, label:name.replaceAll('#','♯').replaceAll('b','♭'), time, diminished, minor, major, dominant, inverted:!!bassStep,third,fifth,seventh,sixth};
 }
+export const chordFromName=fromName;
 const majorKeys = ['C♭','G♭','D♭','A♭','E♭','B♭','F','C','G','D','A','E','B','F♯','C♯'];
 const minorKeys = ['A♭','E♭','B♭','F','C','G','D','A','E','B','F♯','C♯','G♯','D♯','A♯'];
 const capitalize = s => s ? s[0].toUpperCase()+s.slice(1) : s;
@@ -126,6 +127,14 @@ function normalizeXML(doc) {
 }
 export const genericGridLabel = value => /^grille\s+d[’'ʼ]accords$/iu.test(value.trim());
 export const displayTitle = value => value.replace(/\s+[—–-]\s+grille\s+d[’'ʼ]accords\s*$/iu,'').trim() || value;
+export function completeScoreTitle(workTitle,movementTitle,filename='') {
+  const file=filename.replace(/\.[^.]+$/,'').replaceAll('_',' ').trim();
+  const first=workTitle || movementTitle || file;
+  if (!/(?:\.{3}|…)\s*$/.test(first)) return first;
+  const normalize=s=>s.normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]/gu,'').toLowerCase();
+  const prefix=normalize(first.replace(/(?:\.{3}|…)\s*$/,''));
+  return [movementTitle,file].find(s=>s && !/(?:\.{3}|…)\s*$/.test(s) && normalize(s).startsWith(prefix)) || first;
+}
 const noteId = (part, measure, index) => `em-note-${part}-${measure}-${index}`;
 
 function addEstimatedSymbols(doc, node, measure) {
@@ -148,6 +157,33 @@ function addEstimatedSymbols(doc, node, measure) {
     if (chord.bassName) symbol.append(makePitch('bass',chord.bassName));
     if (chord.time) symbol.append(make('offset',Math.round(chord.time*measure.divisions)));
     node.insertBefore(symbol,insertBefore ?? null);
+  }
+}
+
+function addCustomSymbols(doc,node,measure) {
+  const make=(name,text)=>{const el=doc.createElementNS(node.namespaceURI,name);if(text!==undefined)el.textContent=String(text);return el;};
+  const anchor=[...node.children].find(n=>['note','backup','forward','barline'].includes(n.localName));
+  const entries=[...measure.chords.map(c=>({time:c.time,symbol:c.label})),...(measure.noChordTimes??[]).map(time=>({time,symbol:'N.C.'}))].sort((a,b)=>a.time-b.time);
+  if (!entries.length) return;
+  for (const entry of entries) {
+    const parsed=parseChordSymbol(entry.symbol),harmony=make('harmony');
+    harmony.setAttribute('data-custom','true');
+    if(!parsed.none) {
+      const root=make('root');root.append(make('root-step',parsed.step));
+      if(parsed.alter)root.append(make('root-alter',parsed.alter));harmony.append(root);
+    }
+    const kind=make('kind',parsed.none?'none':parsed.kind);
+    kind.setAttribute('text',parsed.none?'N.C.':parsed.degrees.length?parsed.base:parsed.suffix);
+    harmony.append(kind);
+    if(parsed.bassStep) {
+      const bass=make('bass');bass.append(make('bass-step',parsed.bassStep));
+      if(parsed.bassAlter)bass.append(make('bass-alter',parsed.bassAlter));harmony.append(bass);
+    }
+    for (const degree of parsed.degrees??[]) {
+      const el=make('degree');el.append(make('degree-value',degree.value),make('degree-alter',degree.alter),make('degree-type',degree.type));harmony.append(el);
+    }
+    if(entry.time) harmony.append(make('offset',Math.round(entry.time*measure.divisions)));
+    node.insertBefore(harmony,anchor??null);
   }
 }
 
@@ -268,7 +304,10 @@ export function scoreLayout(piece) {
         completeAccidentals(notes,info,partIndex,keys);
         groupRecognizedNotes(notes,info,partIndex,i);
       }
-      if (partIndex===0) addEstimatedSymbols(doc,measure,info);
+      if (info.customChords) {
+        for(const harmony of [...measure.children].filter(n=>n.localName==='harmony')) harmony.remove();
+        if(partIndex===0) addCustomSymbols(doc,measure,info);
+      } else if (partIndex===0) addEstimatedSymbols(doc,measure,info);
     });
   });
   return new XMLSerializer().serializeToString(doc);
@@ -356,7 +395,7 @@ export function parseXML(xml, filename) {
   });
   if (!measures.length) throw Error('Aucune mesure trouvée dans le fichier.');
   if (measures.length > 700) throw Error('Cette version accepte jusqu’à 700 mesures par fichier.');
-  const title=str(child(root,'work'),'work-title') || str(root,'movement-title') || filename.replace(/\.[^.]+$/,'');
+  const title=completeScoreTitle(str(child(root,'work'),'work-title'),str(root,'movement-title'),filename);
   const form=bluesForm({title,measures});
   const supportedChoruses=new Set();
   if (form) for (let start=form.length;start<measures.length;start+=form.length) {

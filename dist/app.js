@@ -1,5 +1,5 @@
 import {demoXML,demoPhrases,jazzDemoXML} from './demo.js';
-import {parseXML,parseGrid,legacyPassages,phraseAt,analyzeHarmony,beatLabel,pickupOffset,rhythmData,noteName,boundaryNotes,phraseStartNote,phraseEndNote,updatePhrase,genericGridLabel,displayTitle} from './music.js';
+import {parseXML,parseGrid,legacyPassages,phraseAt,analyzeHarmony,beatLabel,pickupOffset,rhythmData,noteName,boundaryNotes,phraseStartNote,phraseEndNote,updatePhrase,genericGridLabel,displayTitle,completeScoreTitle} from './music.js';
 import {proposePhrases} from './phrasing.js';
 import {analyzeForm,checkForm,customForm} from './form.js';
 import {renderScore,annotateScore} from './engrave.js';
@@ -9,6 +9,7 @@ import {applyTonality,checkTonality,tonalityLabel,tonalModes} from './tonality.j
 import {makeBackup,readBackup,mergeBackup} from './backup.js';
 import {isPdf,openPdf,pdfTitle,preparedScore,preparedScoreRevision,renderPdfPage} from './recognition/pdf.js';
 import {getPdf,storePdf,removePdf,restorePdfs} from './pdf-store.js';
+import {applyChordEdits,checkChordEdits} from './score-edits.js';
 
 await globalThis.musicRuntimeReady;
 
@@ -90,6 +91,21 @@ function parseRecord(record) {
   if (record.type==='pdf') return {title:record.title,measures:[]};
   return record.type==='grid'?parseGrid(record.input,record.title,record.feel):parseXML(record.xml,record.filename);
 }
+function titleDialog() {
+  dialog('Modifier le titre',`<form class="dialog-form" id="title-form"><label>Titre complet<input name="title" required maxlength="500" value="${esc(piece.title)}"></label><p class="dialog-error" role="alert"></p><button class="button primary" type="submit">Enregistrer</button></form>`);
+}
+function chordRows(measure,rows) {
+  const offset=pickupOffset(measure,state.selected),unit=measure.beatType/4;
+  return rows.map(({time=0,symbol=''})=>`<div class="chord-edit-row"><label>Temps<input name="chordBeat" type="number" step="any" min="${1+offset*unit}" max="${1+(offset+measure.duration)*unit}" required value="${Math.round((1+(time+offset)*unit)*1000000)/1000000}"></label><label>Accord<input name="chordSymbol" required maxlength="80" autocomplete="off" placeholder="B♭7" value="${esc(symbol)}"></label><button class="button icon-button" type="button" data-remove-chord aria-label="Retirer cet accord">${icon('trash')}</button></div>`).join('');
+}
+function chordDialog(index=state.selected) {
+  if(state.review) return;
+  state.selected=index;
+  render();
+  const measure=m(),custom=saved.markers[piece.id]?.chords?.[index];
+  const rows=custom ?? [...measure.chords.map(c=>({time:c.time,symbol:c.label})),...(measure.noChordTimes??[]).map(time=>({time,symbol:'N.C.'}))].sort((a,b)=>a.time-b.time);
+  dialog('Modifier les accords',`<form class="dialog-form" id="chord-form"><p><strong>Mesure ${esc(measure.number)}</strong> · ${measure.beats}/${measure.beatType}</p><p class="hint">Indique le temps de départ de chaque accord. Exemples : C, F7, B♭maj7, Dm7♭5, G7(♯5), C/E, N.C.</p><div class="chord-edit-list" id="chord-rows">${chordRows(measure,rows)}</div><button type="button" class="button outline" data-dialog="add-chord">Ajouter un accord</button><p class="hint">Retire toutes les lignes pour laisser la mesure sans chiffrage. Les notes et le rythme sont conservés.</p><p class="dialog-error" role="alert"></p><div class="dialog-actions"><button class="button outline" type="submit" name="original" ${custom===undefined?'disabled':''}>Chiffrage d’origine</button><button class="button primary" type="submit">Enregistrer</button></div></form>`);
+}
 function revisedBoundaries(phrases,previous,incoming) {
   return phrases.map(phrase=>{
     const revised={...phrase};
@@ -105,7 +121,9 @@ function revisedBoundaries(phrases,previous,incoming) {
     return revised;
   });
 }
-async function loadPiece(record) {
+async function loadPiece(record,{preserveView=false}={}) {
+  const previousView=preserveView?{...state}:null;
+  const previousScroll=preserveView?$('score-scroll').scrollTop:0;
   const serial=++openSequence;
   if (record?.type==='pdf') {
     if (!piece) setEmpty(true);
@@ -148,13 +166,16 @@ async function loadPiece(record) {
   }
   if (serial!==openSequence) return;
   incoming ??=parseRecord(record);
-  piece={...incoming,id:record.id};
+  const preferences=saved.markers[record.id];
+  piece={...applyChordEdits(incoming,preferences?.chords),id:record.id};
+  if(preferences?.title) piece.title=preferences.title;
   delete $('notebook-text').dataset.context;
   pdfSource=record.sourcePdf?record:undefined;
   $('pdf-source').hidden=!pdfSource;
   setEmpty(false);
   refreshAnalysis();
   Object.assign(state,{layer:hasMelody?'phrases':'harmony',selected:0,phraseId:phrases[0].id,eventId:null,matchId:null,targetId:null,plain:false,review:false,reveal:false,skeleton:false});
+  if(previousView) Object.assign(state,previousView,{eventId:null,targetId:null,matchId:null});
   engraved=false;
   $('score').setAttribute('aria-busy','true');
   $('score').innerHTML=piece.kind==='score'?'<p class="loading">Préparation de la partition…</p>':'';
@@ -186,11 +207,16 @@ async function loadPiece(record) {
   }
   $('score').setAttribute('aria-busy','false');
   render();
+  if(preserveView) $('score-scroll').scrollTop=previousScroll;
 }
 function render() {
   if (!piece) return;
   if (!availableLayer(state.layer)) state.layer='form';
   $('title').textContent=displayTitle(piece.title);
+  $('title').title=piece.title;
+  $('score-edit-tools').hidden=state.review;
+  $('edit-chords').textContent='Modifier les accords · mesure '+m().number;
+  $('chord-edit-hint').textContent=piece.kind==='score'?'Touche un accord sur la portée pour le modifier.':'Sélectionne une mesure pour modifier ses accords.';
   $('kind').textContent=['demo','jazz-study'].includes(piece.id)?'Partition de démonstration':piece.kind==='grid'?kindName[piece.feel] || '':'Partition importée';
   $('kind').hidden=!$('kind').textContent;
   const first=piece.measures[0];
@@ -253,7 +279,7 @@ function renderNotebook() {
 function renderAnnotations(latestPageOnly=false) {
   const sections=structure.sections.map(s=>({...s,tone:sectionTone(s),style:colorVariables(sectionColor(s)),active:s===currentSection()}));
   annotateScore($('score'),piece,phrases,events,{...state,sections,colors:phraseColors(),match:matchSelection(),targets,target:targetSelection()},
-    {measure:selectMeasure,section:selectSection,phrase:selectPhrase,event:selectEvent,target:selectTarget},latestPageOnly);
+    {measure:selectMeasure,section:selectSection,phrase:selectPhrase,event:selectEvent,target:selectTarget,chord:chordDialog},latestPageOnly);
 }
 function renderGrid(node) {
   const list=[];
@@ -691,7 +717,7 @@ function gridDialog() {
   <p class="hint">Sépare les mesures avec une barre verticale. Plusieurs accords dans une mesure se séparent par un espace.</p><p class="dialog-error" role="alert"></p>
   <button class="button primary" type="submit">Analyser la grille</button></form>`);
 }
-function recordTitle(entry) {return displayTitle(entry.title || entry.filename);}
+function recordTitle(entry) {return displayTitle(saved.markers[entry.id]?.title || completeScoreTitle(entry.title,'',entry.filename));}
 function libraryDialog() {
   const entries=records();
   const list=entries.map(entry=>{
@@ -905,6 +931,8 @@ async function addPiece(record) {
 $('import').addEventListener('click',importDialog);
 $('empty-import').addEventListener('click',importDialog);
 $('library').addEventListener('click',libraryDialog);
+$('edit-title').addEventListener('click',titleDialog);
+$('edit-chords').addEventListener('click',()=>chordDialog());
 $('pdf-source').addEventListener('click',()=>{if(pdfSource) openStoredPdf(pdfSource).catch(error=>notice(error.message));});
 $('close').addEventListener('click',()=>$('dialog').close());
 $('dialog').addEventListener('close',()=>{pendingBackup=undefined;endScan();});
@@ -966,6 +994,17 @@ $('dialog-body').addEventListener('input',e=>{
 $('dialog-body').addEventListener('click',e=>{
   const btn=e.target.closest('button');
   if (!btn) return;
+  if(btn.hasAttribute('data-remove-chord')) {btn.closest('.chord-edit-row').remove();return;}
+  if(btn.dataset.dialog==='add-chord') {
+    if($('chord-rows').children.length>=32)return;
+    const offset=pickupOffset(m(),state.selected),unit=m().beatType/4;
+    const used=[...$('chord-rows').querySelectorAll('[name="chordBeat"]')].map(e=>Number(e.value));
+    const beats=m().beats===4?[1,3,2,4]:Array.from({length:m().beats},(_,i)=>i+1);
+    const beat=beats.find(b=>b>=1+offset*unit && b<1+(offset+m().duration)*unit && !used.includes(b));
+    const time=beat===undefined?0:(beat-1)/unit-offset;
+    $('chord-rows').insertAdjacentHTML('beforeend',chordRows(m(),[{time,symbol:''}]));
+    $('chord-rows').lastElementChild.querySelector('[name="chordSymbol"]').focus();return;
+  }
   if (btn.dataset.dialog==='add-section' || btn.dataset.removeSection!==undefined) {changeFormRows(btn);return;}
   if(btn.dataset.dialog==='choose-file') {$('file').click();return;}
   if(btn.dataset.dialog==='choose-scan') {$('scan-file').click();return;}
@@ -1024,7 +1063,27 @@ $('dialog-body').addEventListener('submit',async e=>{
   e.preventDefault();
   const form=e.target,data=new FormData(form), p=piece?currentPhrase():null;
   try {
-    if (form.id==='tonality-form') {
+    if (form.id==='chord-form') {
+      const chords={...saved.markers[piece.id]?.chords};
+      if(e.submitter?.name==='original') delete chords[state.selected];
+      else {
+        const offset=pickupOffset(m(),state.selected);
+        const rows=[...form.querySelectorAll('.chord-edit-row')].map(row=>({
+          time:(Number(row.querySelector('[name="chordBeat"]').value)-1)*4/m().beatType-offset,
+          symbol:row.querySelector('[name="chordSymbol"]').value.trim()
+        }));
+        chords[state.selected]=checkChordEdits(piece,{[state.selected]:rows})[state.selected];
+      }
+      setMarkers({chords});
+      $('dialog').close();
+      await loadPiece(records().find(record=>record.id===piece.id),{preserveView:true});
+      notice('Chiffrage enregistré. Analyse actualisée.');
+    } else if (form.id==='title-form') {
+      const title=String(data.get('title')).trim();
+      if(!title)throw Error('Indique le titre du morceau.');
+      setMarkers({title});piece.title=title;
+      $('dialog').close();render();
+    } else if (form.id==='tonality-form') {
       const tone=e.submitter?.name==='automatic'?undefined:checkTonality({root:Number(data.get('root')),mode:data.get('mode')});
       setMarkers({tonality:tone});
       const record=records().find(record=>record.id===piece.id);

@@ -1,5 +1,6 @@
 import {phraseAt, pickupOffset, rhythmData, scoreLayout, phraseStartNote, phraseEndNote, noteName} from './music.js';
 import {colorVariables} from './palette.js';
+import {textLift} from './score-text.js';
 
 const ns = 'http://www.w3.org/2000/svg';
 const registry = new WeakMap();
@@ -54,7 +55,8 @@ function safeSvg(source) {
   return document.importNode(parsed.documentElement,true);
 }
 export async function renderScore(piece, node, {onPage=()=>{}, isCurrent=()=>true}={}) {
-  const snapshot=engravingCache.get(piece.xml);
+  const cacheKey=piece.xml+JSON.stringify(piece.measures.filter(m=>m.customChords).map(m=>[m.number,m.chords,m.noChordTimes]));
+  const snapshot=engravingCache.get(cacheKey);
   const id=++jobId;
   const count=snapshot?.length ?? (await requestRender({id,type:'open',xml:scoreLayout(piece)})).count;
   const systems=[];
@@ -99,9 +101,31 @@ export async function renderScore(piece, node, {onPage=()=>{}, isCurrent=()=>tru
   if (!isCurrent()) return;
   if (!index) throw Error('Aucune portée n’a pu être affichée.');
   if (rawPages.reduce((length,page)=>length+page.length,0)<6*1024*1024) {
-    engravingCache.delete(piece.xml);
-    engravingCache.set(piece.xml,rawPages);
+    engravingCache.delete(cacheKey);
+    engravingCache.set(cacheKey,rawPages);
     if (engravingCache.size>4) engravingCache.delete(engravingCache.keys().next().value);
+  }
+}
+function relativeBox(element,system) {
+  const box=element.getBBox(),matrix=system.getCTM().inverse().multiply(element.getCTM());
+  const corners=[[box.x,box.y],[box.x+box.width,box.y],[box.x,box.y+box.height],[box.x+box.width,box.y+box.height]].map(([x,y])=>new DOMPoint(x,y).matrixTransform(matrix));
+  return {x:Math.min(...corners.map(p=>p.x)),y:Math.min(...corners.map(p=>p.y)),width:Math.max(...corners.map(p=>p.x))-Math.min(...corners.map(p=>p.x)),height:Math.max(...corners.map(p=>p.y))-Math.min(...corners.map(p=>p.y))};
+}
+function separatePrintedText({system}) {
+  const harmonies=[...system.querySelectorAll('.harm')].map(el=>relativeBox(el,system)).filter(b=>b.width&&b.height);
+  if(!harmonies.length)return;
+  const placed=[...harmonies];
+  for(const el of system.querySelectorAll('.dir,.tempo,.reh,.mNum')) {
+    const box=relativeBox(el,system);
+    if(!box.width||!box.height)continue;
+    const dy=textLift(box,placed,{number:el.classList.contains('mNum')});
+    if(dy) {
+      const matrix=el.parentElement.getCTM().inverse().multiply(system.getCTM());
+      const shift=new DOMPoint(0,dy).matrixTransform(matrix),zero=new DOMPoint(0,0).matrixTransform(matrix);
+      el.setAttribute('transform',`translate(${shift.x-zero.x},${shift.y-zero.y}) ${el.getAttribute('transform')??''}`);
+    }
+    // Measure numbers share their reserved row instead of stacking above one another.
+    if(!el.classList.contains('mNum'))placed.push({...box,y:box.y+dy});
   }
 }
 function label(parent,x,y,value,ink) {
@@ -214,6 +238,11 @@ export function annotateScore(node, piece, phrases, events, state, callbacks, la
   const hidden = review && !reveal ? phraseAt(phrases,selected,phraseId) : null;
   const displayed=registry.get(node) ?? [];
   const pages=latestPageOnly?displayed.slice(-1):displayed;
+  for(const page of pages) for(const layout of page.pageSystems) {
+    if(layout.textPlaced)continue;
+    separatePrintedText(layout);
+    layout.textPlaced=true;
+  }
   reserveAnnotationSpace(pages,phrases,events);
   for (const {ms,back,front,bandY,captionY,rows} of pages.flatMap(page=>page.pageSystems)) {
     if (!ms.length) continue;
@@ -283,6 +312,17 @@ export function annotateScore(node, piece, phrases, events, state, callbacks, la
         }
       });
       front.append(clickable);
+      if(!review && callbacks.chord) {
+        for(const harmony of element.querySelectorAll('.harm')) {
+          const box=relativeBox(harmony,front.parentElement);
+          if(!box.width||!box.height)continue;
+          const hit=make('rect',{x:box.x-50,y:box.y-65,width:Math.max(300,box.width+100),height:Math.max(320,box.height+130),rx:40,class:'chord-edit-hit',role:'button',tabindex:'0','data-edit-chord':i,'aria-label':`Modifier l’accord ${harmony.textContent.trim()}, mesure ${piece.measures[i].number}`});
+          const edit=()=>callbacks.chord(i);
+          hit.addEventListener('click',edit);
+          hit.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();edit();}});
+          front.append(hit);
+        }
+      }
       for (const {t,index} of targetsByMeasure.get(i) ?? []) {
         const active=t===target;
         const circle=noteCircle(m,t.note,{stroke:active?'#a81724':'#c3323e','stroke-width':active?38:29});

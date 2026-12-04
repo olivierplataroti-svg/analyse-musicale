@@ -46,6 +46,17 @@ a { color: inherit; text-decoration: none; }
 .button.small { min-height: 35px; font-size: .86rem; padding: 5px 9px; }
 main { padding-block: 35px 48px; }
 .work-head { display: flex; align-items: end; justify-content: space-between; margin-bottom: 25px; gap: 14px; }
+.work-head > div:first-child { flex: 1; min-width: 0; }
+.title-line { display: flex; align-items: baseline; gap: 8px; }
+.title-line h1 { min-width: 0; white-space: normal; overflow: visible; text-overflow: clip; }
+.title-line .button { flex: none; }
+.score-edit-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 9px 18px; border-bottom: 1px solid var(--line); }
+.score-edit-tools span { color: var(--muted); font-size: .85rem; }
+.chord-edit-row { display: grid; grid-template-columns: minmax(85px,.6fr) minmax(0,1.8fr) 40px; align-items: end; gap: 9px; }
+.chord-edit-row .button { min-height: 44px; }
+.chord-edit-list { display: grid; gap: 11px; }
+.chord-edit-hit { cursor: pointer; fill: transparent; pointer-events: all; }
+.chord-edit-hit:focus-visible { stroke: var(--brand); stroke-width: 18; }
 .work-actions { display: flex; flex-wrap: wrap; flex: none; align-items: center; justify-content: flex-end; gap: 8px; }
 .kicker { font-weight: 700; font-size: .75rem; letter-spacing: .085em; text-transform: uppercase; color: var(--mint-ink); margin-bottom: 9px; }
 h1, h2, p { margin: 0; }

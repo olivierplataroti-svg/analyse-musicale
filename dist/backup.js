@@ -2,6 +2,7 @@ import {validColor} from './palette.js';
 import {checkForm} from './form.js';
 import {checkMotif} from './comparison.js';
 import {checkTonality} from './tonality.js';
+import {checkChordEdits} from './score-edits.js';
 
 const format = 'analyse-musicale';
 const version = 1;
@@ -113,6 +114,14 @@ export function readBackup(source, examples, parsePiece) {
       current.notebooks={...settings.notebooks};
     }
     if (settings.tonality!==undefined) current.tonality=checkTonality(settings.tonality);
+    if (settings.title!==undefined) {
+      if (!text(settings.title) || !settings.title.trim() || settings.title.length>500) throw Error('Titre personnalisé invalide.');
+      current.title=settings.title.trim();
+    }
+    if (settings.chords!==undefined) {
+      const piece=parsed.get(id) ?? parsePiece(examples.find(record=>record.id===id));
+      current.chords=checkChordEdits(piece,settings.chords);
+    }
     if (settings.phrases!==undefined || settings.form!==undefined || settings.formColors!==undefined || settings.motifs!==undefined) {
       const piece=parsed.get(id) ?? parsePiece(examples.find(record=>record.id===id));
       if (settings.phrases!==undefined) current.phrases=phraseMarkers(settings.phrases,piece.measures);

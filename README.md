@@ -2,13 +2,14 @@
 
 Application en français pour comprendre et mémoriser une partition. Elle propose six vues complémentaires : forme, phrases, motifs, harmonie, notes cibles et rythme, avec tonalité, annotations et carnet de notes.
 
-L’icône rose à la loupe dorée est utilisée dans l’en-tête et pour l’ajout à l’écran d’accueil sur iPad.
+L’icône fuchsia, avec une loupe et des notes blanches en dessin plat et une lumière douce dans le fond, est utilisée dans l’en-tête et pour l’ajout à l’écran d’accueil sur iPad.
 
 ## Utilisation
 
 - Import de MusicXML, XML, MXL, PDF ou image. Les documents reconnus sont à vérifier avant analyse, car la reconnaissance optique reste imparfaite.
 - Bibliothèque, corrections, couleurs et carnets conservés dans le navigateur. Les partitions personnelles ne sont pas envoyées dans ce dépôt.
 - Sauvegarde et restauration JSON pour conserver ou transférer les morceaux et annotations, notamment lors du passage de l’ancien site à GitHub Pages.
+- Édition du titre complet et des accords par mesure, depuis la portée ou le bouton « Modifier les accords ». Les corrections et leurs positions sont conservées dans la sauvegarde et actualisent l’analyse.
 - La reconnaissance PDF/image nécessite une connexion pour télécharger les modèles au premier usage. Elle est effectuée dans le navigateur et peut prendre du temps sur iPad.
 
 ## Développement
