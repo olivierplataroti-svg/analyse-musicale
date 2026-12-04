@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7f3">
+  <meta name="description" content="Analyse visuelle de partitions et de grilles pour la mémorisation au piano.">
+  <title>Analyse musicale</title>
+  <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" sizes="180x180">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-title" content="Analyse musicale">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="style.css">
+  <script src="isolation.js"></script>
+  <script defer src="vendor/fflate.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-inner">
+      <a class="brand" href="./" aria-label="Analyse musicale, accueil"><img src="icons/logo-96.png" width="38" height="38" alt=""><span>Analyse musicale</span></a>
+      <nav class="top-actions" aria-label="Morceaux">
+        <button class="button subtle" id="library"><svg aria-hidden="true"><use href="#folder"/></svg><span>Mes morceaux</span></button>
+        <button class="button primary" id="import"><svg aria-hidden="true"><use href="#upload"/></svg><span>Importer</span></button>
+      </nav>
+    </div>
+  </header>
+  <div class="version-update" id="version-update" hidden>
+    <span>Une nouvelle version d’Analyse musicale est disponible.</span>
+    <button class="button outline small" type="button" id="refresh-version">Actualiser</button>
+  </div>
+  <main>
+    <section class="empty" id="empty" hidden><h1>Mes morceaux</h1><p>Ajoute une partition ou une grille pour commencer.</p><button class="button primary" id="empty-import">Importer un morceau</button></section>
+    <div class="work-head">
+      <div>
+        <div class="kicker" id="kind">Partition de démonstration</div>
+        <h1 id="title">Petit prélude en do</h1>
+        <div class="metadata" id="meta">Piano <span>·</span> Do majeur <span>·</span> 4/4 <span>·</span> 12 mesures</div>
+        <button type="button" class="tonality-summary" id="tonality" aria-label="Détail et réglage de la tonalité"></button>
+      </div>
+      <div class="work-actions">
+        <button type="button" class="button outline" id="pdf-source" hidden>PDF original</button>
+        <button class="button outline review-button" id="review"><svg aria-hidden="true"><use href="#eye"/></svg><span>Réviser</span></button>
+      </div>
+    </div>
+    <section class="work-area" aria-label="Analyse du morceau">
+      <div class="score-card">
+        <div class="form-area">
+          <div class="area-label"><span>Forme du morceau</span><span class="form-toolbar"><span class="form-total" id="measure-count"></span><button type="button" class="button small" id="form-colors" aria-label="Couleurs de la forme" hidden><svg aria-hidden="true"><use href="#palette"/></svg>Couleurs</button></span></div>
+          <p class="form-summary" id="form-summary"></p>
+          <div id="form" class="form" role="group" aria-label="Sections de la forme"></div>
+        </div>
+        <div class="layer-bar">
+          <div id="layers" class="tabs" role="group" aria-label="Annotations">
+            <button type="button" data-layer="form" aria-pressed="false"><svg aria-hidden="true"><use href="#sections"/></svg>Forme</button>
+            <button type="button" data-layer="phrases" aria-pressed="true"><svg aria-hidden="true"><use href="#phrase"/></svg>Phrases</button>
+            <button type="button" data-layer="motifs" aria-pressed="false"><svg aria-hidden="true"><use href="#motif"/></svg>Motifs</button>
+            <button type="button" data-layer="harmony" aria-pressed="false"><svg aria-hidden="true"><use href="#harmony"/></svg>Harmonie</button>
+            <button type="button" data-layer="targets" aria-pressed="false"><svg aria-hidden="true"><use href="#target"/></svg>Notes cibles</button>
+            <button type="button" data-layer="rhythm" aria-pressed="false"><svg aria-hidden="true"><use href="#rhythm"/></svg>Rythme</button>
+          </div>
+          <button type="button" id="plain" class="button icon-button" aria-pressed="false" aria-label="Masquer les annotations" title="Masquer les annotations"><svg aria-hidden="true"><use href="#eye"/></svg></button>
+        </div>
+        <div class="phrase-area" id="phrase-area" hidden>
+          <div class="area-label"><span id="phrase-heading">Phrases mélodiques</span><button type="button" class="button small" id="phrase-colors" aria-label="Couleurs des phrases"><svg aria-hidden="true"><use href="#palette"/></svg>Couleurs</button></div>
+          <div id="phrase-strip" class="form" role="group" aria-labelledby="phrase-heading"></div>
+        </div>
+        <div class="score-scroll" id="score-scroll">
+          <div id="score" aria-label="Partition" aria-busy="true"><p class="loading">Préparation de la partition…</p></div>
+        </div>
+        <div class="score-footer" id="legend"></div>
+      </div>
+      <aside class="analysis-sidebar" aria-label="Analyse et carnet de notes">
+        <section class="detail" id="detail" aria-label="Détail de l’analyse"><p class="loading">Préparation des repères…</p></section>
+        <section class="notebook" aria-labelledby="notebook-title">
+          <div class="notebook-heading"><h2 id="notebook-title">Carnet de notes</h2><span id="notebook-layer"></span></div>
+          <label class="sr-only" for="notebook-text">Notes personnelles pour cet onglet</label>
+          <textarea id="notebook-text" maxlength="10000" placeholder="Tes observations et repères pour ce morceau…"></textarea>
+          <p id="notebook-status" role="status" aria-live="polite"></p>
+        </section>
+      </aside>
+    </section>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-head"><h2 id="dialog-title"></h2><button class="button icon-button" type="button" id="close" aria-label="Fermer"><svg aria-hidden="true"><use href="#close-icon"/></svg></button></div>
+    <div id="dialog-body"></div>
+  </dialog>
+  <input id="file" type="file" accept=".musicxml,.xml,.mxl,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" hidden>
+  <input id="scan-file" type="file" accept=".pdf,application/pdf,image/*" multiple hidden>
+  <input id="backup-file" type="file" accept=".json,application/json" hidden>
+  <div id="status" role="status" aria-live="polite"></div>
+  <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 4v12m-4-4 4 4 4-4M4 16v4h16v-4"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="eye-off" viewBox="0 0 24 24"><path d="m3 3 18 18M10.7 6.1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-2.8 3.2M6.3 7.7A17 17 0 0 0 2 12s3.5 6 10 6c1.6 0 3-.4 4.3-1"/></symbol>
+    <symbol id="close-icon" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="phrase" viewBox="0 0 24 24"><path d="M4 15v-5h16v5m-8-5v5"/></symbol>
+    <symbol id="sections" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M9 6v12m6-12v12"/></symbol>
+    <symbol id="harmony" viewBox="0 0 24 24"><path d="m4 8 8-4 8 4-8 4-8-4Zm0 4 8 4 8-4m-16 4 8 4 8-4"/></symbol>
+    <symbol id="rhythm" viewBox="0 0 24 24"><path d="M3 12h4l3-7 4 14 3-7h4"/></symbol>
+    <symbol id="palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3 1.6 1.6 0 0 1 1.2-2.7H18a3 3 0 0 0 3-3 9 9 0 0 0-9-9Z"/><circle cx="7.5" cy="12" r="1"/><circle cx="10" cy="7.8" r="1"/><circle cx="15" cy="8" r="1"/></symbol>
+    <symbol id="motif" viewBox="0 0 24 24"><path d="M5 7h15m-4-4 4 4-4 4M19 17H4m4-4-4 4 4 4"/></symbol>
+    <symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/></symbol>
+    <symbol id="bookmark" viewBox="0 0 24 24"><path d="M6 4h12v16l-6-4-6 4z"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></symbol>
+    <symbol id="edit" viewBox="0 0 24 24"><path d="m5 16-1 4 4-1L19 8l-3-3L5 16Zm9-9 3 3m-7 10h10"/></symbol>
+  </svg>
+</body>
+</html>

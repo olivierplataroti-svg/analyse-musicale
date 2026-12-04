@@ -1,0 +1,6 @@
+ONNX Runtime Web 1.31.1 (Microsoft Corporation)
+https://www.npmjs.com/package/onnxruntime-web/v/1.31.1
+
+The bundled WASM loader differs from the release by one setting. Its shared
+memory maximum is 8,192 pages (512 MiB) instead of 65,536 pages (4 GiB).
+It uses the original matching WASM binary from the same package release.

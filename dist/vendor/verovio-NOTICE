@@ -1,0 +1,5 @@
+Verovio 6.4.1 · RISM Digital Center and contributors.
+Provided under the GNU Lesser General Public License, version 3.
+Source and build instructions: https://github.com/rism-digital/verovio/tree/version-6.4.1
+JavaScript/WASM package: https://www.npmjs.com/package/verovio/v/6.4.1
+The distribution keeps the original WebAssembly bytes in verovio.wasm and loads them separately in the engraving worker.

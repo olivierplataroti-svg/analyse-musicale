@@ -32,3 +32,5 @@ GitHub Pages ne permet pas de définir les en-têtes HTTP nécessaires à la mé
 ## Composants tiers
 
 Les licences et notices des bibliothèques et modèles sont conservées dans `dist/vendor/` et `dist/recognition/`. La reconnaissance repose notamment sur homr, ONNX Runtime, Pyodide et Tesseract. L’affichage utilise Verovio et PDF.js.
+
+Les tables de caractères PDF sont regroupées dans `dist/vendor/pdfjs/cmaps.json.gz`. La construction vérifie leur empreinte SHA-256 et les restitue individuellement pour PDF.js.

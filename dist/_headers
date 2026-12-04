@@ -1,0 +1,12 @@
+/*
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
+  Cross-Origin-Resource-Policy: same-origin
+/
+  Cache-Control: no-store
+/index.html
+  Cache-Control: no-store
+/version.json
+  Cache-Control: no-store
+/releases/*
+  Cache-Control: private, max-age=31536000, immutable

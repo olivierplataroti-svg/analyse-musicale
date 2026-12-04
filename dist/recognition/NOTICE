@@ -1,0 +1,5 @@
+Reconnaissance locale adaptée de Sheetscan (dsalex1), AGPL-3.0.
+https://github.com/dsalex1/sheetscan/tree/e6c82d8819f8ce475f7efdd5211fc44e9e58b6bc
+Le code source du module, les scripts Python et le texte de la licence sont servis dans ce répertoire.
+Le moteur homr et ses poids, chargés depuis la distribution Sheetscan, sont sous AGPL-3.0.
+https://github.com/liebharc/homr
