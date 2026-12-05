@@ -2,7 +2,7 @@
 
 Application en français pour comprendre et mémoriser une partition. Elle propose six vues complémentaires : forme, phrases, motifs, harmonie, notes cibles et rythme, avec tonalité, annotations et carnet de notes.
 
-L’icône fuchsia, avec une loupe et des notes blanches en dessin plat et une lumière douce dans le fond, est utilisée dans l’en-tête et pour l’ajout à l’écran d’accueil sur iPad.
+L’icône fuchsia choisie, avec une loupe rose nacré, des notes blanches, des reflets et des ombres douces, est utilisée dans l’en-tête et pour l’ajout à l’écran d’accueil sur iPad.
 
 ## Utilisation
 
