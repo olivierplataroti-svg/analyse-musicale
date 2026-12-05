@@ -14,8 +14,8 @@ const bars = [
 ];
 const durations = {'.5': 'eighth', 1: 'quarter', 2: 'half', 4: 'whole'};
 function note(value, voice, staff, stacked = false) {
-  const [pitch, duration = '1'] = value.split('/');
-  return `<note>${stacked ? '<chord/>' : ''}${pitch === 'r' ? '<rest/>' : `<pitch><step>${pitch[0]}</step><octave>${pitch.slice(1)}</octave></pitch>`}<duration>${Number(duration)*4}</duration><voice>${voice}</voice><type>${durations[duration]}</type><staff>${staff}</staff></note>`;
+  const [pitch, duration = '1', beam] = value.split('/');
+  return `<note>${stacked ? '<chord/>' : ''}${pitch === 'r' ? '<rest/>' : `<pitch><step>${pitch[0]}</step><octave>${pitch.slice(1)}</octave></pitch>`}<duration>${Number(duration)*4}</duration><voice>${voice}</voice><type>${durations[duration]}</type><staff>${staff}</staff>${beam ? `<beam number="1">${beam}</beam>` : ''}</note>`;
 }
 const settings = '<attributes><divisions>4</divisions><key><fifths>0</fifths><mode>major</mode></key><time><beats>4</beats><beat-type>4</beat-type></time><staves>2</staves><clef number="1"><sign>G</sign><line>2</line></clef><clef number="2"><sign>F</sign><line>4</line></clef></attributes>';
 export const demoXML = `<?xml version="1.0" encoding="UTF-8"?>
@@ -30,13 +30,13 @@ export const demoPhrases = [
 ];
 
 const jazzBars = [
-  ['D','minor-seventh',['E4/.5','F4/.5','A4','C5','A4']],
-  ['G','dominant',['C5/.5','B4/.5','G4','F4/2']],
-  ['C','major-seventh',['F4/.5','E4/.5','G4','B4','G4']],
+  ['D','minor-seventh',['E4/.5/begin','F4/.5/end','A4','C5','A4']],
+  ['G','dominant',['C5/.5/begin','B4/.5/end','G4','F4/2']],
+  ['C','major-seventh',['F4/.5/begin','E4/.5/end','G4','B4','G4']],
   ['C','major-seventh',['E4','D4','C4/2']],
-  ['D','minor-seventh',['E4/.5','F4/.5','A4','C5','A4']],
-  ['G','dominant',['C5/.5','B4/.5','G4','F4/2']],
-  ['C','major-seventh',['F4/.5','E4/.5','G4','B4','A4']],
+  ['D','minor-seventh',['E4/.5/begin','F4/.5/end','A4','C5','A4']],
+  ['G','dominant',['C5/.5/begin','B4/.5/end','G4','F4/2']],
+  ['C','major-seventh',['F4/.5/begin','E4/.5/end','G4','B4','A4']],
   ['C','major-seventh',['G4','D4','C4/2']]
 ];
 const jazzSettings = '<attributes><divisions>4</divisions><key><fifths>0</fifths><mode>major</mode></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>';
