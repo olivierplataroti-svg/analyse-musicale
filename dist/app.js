@@ -8,8 +8,9 @@ import {analyzeMotifs,targetNotes,motifClasses,checkMotif,definedMotifs} from '.
 import {applyTonality,checkTonality,tonalityLabel,tonalModes} from './tonality.js';
 import {makeBackup,readBackup,mergeBackup} from './backup.js';
 import {isPdf,openPdf,pdfTitle,preparedScore,preparedScoreRevision,renderPdfPage} from './recognition/pdf.js';
-import {getPdf,storePdf,removePdf,restorePdfs} from './pdf-store.js';
+import {storePdf,removePdf,restorePdfs} from './pdf-store.js';
 import {applyChordEdits,checkChordEdits} from './score-edits.js';
+import {courseLibrary,courseGroup,libraryRecords,originalPdf} from './course-library.js';
 
 await globalThis.musicRuntimeReady;
 
@@ -80,8 +81,8 @@ function availableLayer(layer) {
   if (['phrases','motifs','targets'].includes(layer)) return hasMelody;
   return layer!=='rhythm' || piece.kind==='score';
 }
-const builtIns=[{...demo,title:'Petit prélude en do'},...examples];
-const records=()=>[...builtIns.filter(item=>!saved.removedExamples?.includes(item.id)),...saved.pieces];
+const builtIns=[{...demo,title:'Petit prélude en do'},...examples,...courseLibrary];
+const records=()=>libraryRecords(builtIns,saved);
 const setEmpty=empty=>{
   $('empty').hidden=!empty;
   document.querySelector('.work-head').hidden=empty;
@@ -127,7 +128,7 @@ async function loadPiece(record,{preserveView=false}={}) {
   const serial=++openSequence;
   if (record?.type==='pdf') {
     if (!piece) setEmpty(true);
-    await openStoredPdf(record);
+    await openStoredPdf(record,{isCurrent:()=>serial===openSequence});
     return;
   }
   if (!record) {
@@ -138,7 +139,7 @@ async function loadPiece(record,{preserveView=false}={}) {
   let incoming;
   if (record.sourcePdf && (record.preparedRevision ?? 0)<preparedScoreRevision) {
     try {
-      const file=await getPdf(record.id);
+      const file=await originalPdf(record);
       if (serial!==openSequence) return;
       const xml=file && await preparedScore(file,new AbortController().signal);
       if (serial!==openSequence) return;
@@ -614,8 +615,9 @@ async function previewPdf(file,{record,message=''}={}) {
       <button type="button" class="button outline" data-dialog="choose-scan">Choisir un fichier</button></div>`);
   }
 }
-async function openStoredPdf(record) {
-  const original=await getPdf(record.id);
+async function openStoredPdf(record,{isCurrent=()=>true}={}) {
+  const original=await originalPdf(record);
+  if (!isCurrent()) return;
   if (!original) throw Error('Le PDF original est indisponible sur cet appareil.');
   await previewPdf(new File([original],record.pdfName,{type:'application/pdf'}),{record});
 }
@@ -725,11 +727,21 @@ function gridDialog() {
 function recordTitle(entry) {return displayTitle(saved.markers[entry.id]?.title || completeScoreTitle(entry.title,'',entry.filename));}
 function libraryDialog() {
   const entries=records();
-  const list=entries.map(entry=>{
+  const row=entry=>{
     const title=recordTitle(entry);
     return `<div class="piece-row"><button class="button outline piece-open" data-piece="${esc(entry.id)}">${icon(entry.type==='grid'?'harmony':'phrase')}<span>${esc(title)}${entry.type==='pdf'?' · PDF':''}${entry.id===piece?.id?' · ouvert':''}</span></button><button type="button" class="button icon-button delete-piece" data-delete="${esc(entry.id)}" aria-label="Supprimer ${esc(title)}" title="Supprimer">${icon('trash')}</button></div>`;
-  }).join('');
-  dialog('Mes morceaux',`${list?`<div class="piece-list">${list}</div>`:'<p class="hint">Aucun morceau enregistré.</p>'}
+  };
+  const exampleIds=new Set([demo,...examples].map(entry=>entry.id));
+  const groups=[
+    ['Mes partitions',entries.filter(entry=>!courseGroup(entry.id) && !exampleIds.has(entry.id))],
+    ['Les Bases de l’improvisation · Standards',entries.filter(entry=>courseGroup(entry.id)==='standards')],
+    ['Les Bases de l’improvisation · Tétrades',entries.filter(entry=>courseGroup(entry.id)==='tetrades')],
+    ['Les Bases de l’improvisation · Autres chapitres',entries.filter(entry=>courseGroup(entry.id)==='chapters')],
+    ['Les Bases de l’improvisation · Exercices complémentaires',entries.filter(entry=>courseGroup(entry.id)==='extras')],
+    ['Exemples',entries.filter(entry=>exampleIds.has(entry.id))]
+  ];
+  const list=groups.filter(([,items])=>items.length).map(([title,items])=>`<section class="library-group"><h3>${esc(title)} <span>(${items.length})</span></h3><div class="piece-list">${items.map(row).join('')}</div></section>`).join('');
+  dialog('Mes morceaux',`${list || '<p class="hint">Aucun morceau enregistré.</p>'}
     <section class="library-backup" aria-label="Sauvegarde">
       <button class="button outline" type="button" data-dialog="export-backup">${icon('download')}Sauvegarder en JSON</button>
       <button class="button outline" type="button" data-dialog="choose-backup">${icon('upload')}Restaurer un JSON</button>
@@ -738,7 +750,7 @@ function libraryDialog() {
 async function downloadBackup() {
   const data=saved;
   const pdfs=await Promise.all(data.pieces.filter(record=>record.sourcePdf).map(async record=>{
-    const file=await getPdf(record.id);
+    const file=await originalPdf(record);
     if (!file) throw Error(`Le PDF original de « ${recordTitle(record)} » est introuvable.`);
     const bytes=new Uint8Array(await file.arrayBuffer());
     if (typeof bytes.toBase64==='function') return {id:record.id,base64:bytes.toBase64()};

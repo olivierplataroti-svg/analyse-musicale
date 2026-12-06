@@ -261,6 +261,9 @@ dialog::backdrop { background: #172d23a0; }
 .estimated-harmony { color: #824264; fill: currentColor; }
 
 .library-backup { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 15px; margin-top: 15px; border-top: 1px solid var(--line); }
+.library-group + .library-group { margin-top: 24px; }
+.library-group h3 { font-size: 1rem; line-height: 1.4; margin: 0 0 10px; }
+.library-group h3 span { color: var(--muted); font-weight: 400; }
 
 .scan-dialog { width: min(1110px, calc(100% - 24px)); }
 .scan-status { display: grid; gap: 12px; }
