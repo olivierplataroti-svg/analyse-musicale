@@ -85,7 +85,7 @@ export function readBackup(source, examples, parsePiece) {
     const record=checkPiece(raw);
     const example=examples.find(item=>item.id===record.id);
     // A built-in PDF can acquire a personal transcription and annotations.
-    const pdfOverride=example?.type==='pdf' && record.sourcePdf && record.pdfName===example.pdfName &&
+    const pdfOverride=(example?.type==='pdf' || example?.preparedCourse===true) && record.sourcePdf && record.pdfName===example.pdfName &&
       ['pdf','score'].includes(record.type);
     if (example && !pdfOverride || parsed.has(record.id)) throw Error('Un identifiant de morceau est utilisé plusieurs fois.');
     const piece=parsePiece(record);

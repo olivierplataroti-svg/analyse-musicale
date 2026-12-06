@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
-import {courseLibrary,courseGroup,libraryRecords,originalPdf} from '../dist/course-library.js';
+import {courseLibrary,courseGroup,libraryRecords,originalPdf,resolveCourseRecord} from '../dist/course-library.js';
 import {makeBackup,readBackup,mergeBackup} from '../dist/backup.js';
 import {parseGrid} from '../dist/music.js';
 
@@ -21,9 +21,36 @@ test('all 40 chapters have distinct PDF assets, including five standards and the
     assert(existsSync(file),record.pdfName);
     assert.match(readFileSync(file).subarray(0,1024).toString(),/%PDF-/);
     assert(record.sourcePdf && record.pages>0);
+    assert.equal(record.type,'score');
+    assert.equal(record.preparedCourse,true);
+    assert.match(record.xml,/<score-partwise[\s>]/);
+    assert.match(record.xml,/<note\b[^>]*>\s*<pitch>/);
+    assert.match(record.xml,/<work-title>Chapitre /);
+    assert.equal(record.filename,record.pdfName.replace(/\.pdf$/i,'.musicxml'));
   }
+  const allScores=courseLibrary.map(record=>record.xml).join('');
+  assert.equal((allScores.match(/<harmony\b/g)??[]).length,2085);
+  assert.equal((allScores.match(/data-source-symbol="repeat"/g)??[]).length,58);
+  assert.equal((allScores.match(/Variante : /g)??[]).length,3);
   assert(courseLibrary.some(record=>record.id==='lbdi-chapitre-26a'));
   assert(courseLibrary.some(record=>record.id==='lbdi-chapitre-26b'));
+});
+
+test('legacy course PDFs use the prepared analysis while personal transcriptions and deletion choices remain intact',()=>{
+  const prepared=courseLibrary.find(record=>record.id==='lbdi-chapitre-16');
+  const legacy={id:prepared.id,type:'pdf',title:'Mon Solar',pages:2,sourcePdf:true,pdfName:prepared.pdfName};
+  const saved={pieces:[legacy],markers:{[legacy.id]:{title:'Mon titre conservé'}},removedExamples:[]};
+  const records=libraryRecords(courseLibrary,saved);
+  assert.equal(records.length,40);
+  assert.equal(records.find(record=>record.id===legacy.id).xml,prepared.xml);
+  assert.equal(records.find(record=>record.id===legacy.id).title,'Mon Solar');
+  assert.equal(legacy.type,'pdf');
+  const personal={...prepared,xml:'<score-partwise><work><work-title>Ma correction</work-title></work></score-partwise>'};
+  assert.equal(resolveCourseRecord(personal),personal);
+  const portable=makeBackup({...saved,pieces:saved.pieces.map(resolveCourseRecord)},[{id:legacy.id,base64:Buffer.from('%PDF-1.7\noriginal').toString('base64')}]);
+  const restored=readBackup(portable,courseLibrary,parse);
+  assert.equal(restored.pieces[0].xml,prepared.xml);
+  assert.equal(restored.markers[legacy.id].title,'Mon titre conservé');
 });
 
 test('restoring an older backup preserves all chapters and annotations of pieces absent from it',()=>{

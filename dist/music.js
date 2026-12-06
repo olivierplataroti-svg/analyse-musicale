@@ -28,16 +28,18 @@ function readChord(node, time) {
   const kind=str(node,'kind');
   const suffix=qualitySuffix[kind] ?? {'major-minor':'mMaj7','augmented-seventh':'aug7',power:'5'}[kind] ?? '';
   const printed=child(node,'kind')?.getAttribute('text');
-  const printedKind=printed!==null && printed!==undefined && parseChordSymbol(root.label+printed)?.kind;
+  const printedChord=printed!==null && printed!==undefined && parseChordSymbol(root.label+printed);
+  const printedKind=printedChord?.kind;
   const base=printedKind && (printedKind===kind || kind==='other')
     ? printed : suffix;
   const degrees=[...node.children].filter(n=>n.localName==='degree');
   const extra=degrees.map(degree=>{
     const value=num(degree,'degree-value'),alter=num(degree,'degree-alter');
+    if (printedChord?.degrees.some(item=>item.value===value && item.alter===alter && item.type===str(degree,'degree-type'))) return '';
     const text=(alter>0?'#':alter<0?'b':'')+value;
     if (str(degree,'degree-type')==='subtract') return 'omit'+value;
     return alter?text:'add'+value;
-  }).filter(text=>!base.replace(/[()♭♯]/g,c=>c==='♭'?'b':c==='♯'?'#':'').includes(text)).join('');
+  }).filter(text=>text && !base.replace(/[()♭♯]/g,c=>c==='♭'?'b':c==='♯'?'#':'').includes(text)).join('');
   return fromName(root.label+base+extra+(bass ? '/'+bass.label : ''), time);
 }
 function fromName(token, time = 0) {

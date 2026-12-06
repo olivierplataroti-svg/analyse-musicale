@@ -1,7 +1,8 @@
 import {getPdf,storePdf} from './pdf-store.js';
+import {preparedScores} from './scores/lbdi/prepared-scores.js';
 
 // Stable identities let a prepared score replace its PDF without creating a duplicate.
-export const courseLibrary = [
+const sourceLibrary = [
   {
     "id": "lbdi-chapitre-01",
     "type": "pdf",
@@ -363,13 +364,21 @@ export const courseLibrary = [
     "courseGroup": "extras"
   }
 ];
+export const courseLibrary=sourceLibrary.map(record=>({...record,type:'score',
+  xml:preparedScores[record.id],filename:record.pdfName.replace(/\.pdf$/i,'.musicxml'),preparedCourse:true}));
 const catalogue = new Map(courseLibrary.map(record=>[record.id,record]));
 export const courseGroup = id => catalogue.get(id)?.courseGroup;
+
+export function resolveCourseRecord(record) {
+  const prepared=catalogue.get(record.id);
+  return record.type==='pdf' && prepared?.xml && record.pdfName===prepared.pdfName
+    ? {...prepared,title:record.title || prepared.title} : record;
+}
 
 export function libraryRecords(builtIns,saved) {
   const overrides=new Set(saved.pieces.map(record=>record.id));
   const removed=new Set(saved.removedExamples ?? []);
-  return [...builtIns.filter(record=>!overrides.has(record.id) && !removed.has(record.id)),...saved.pieces];
+  return [...builtIns.filter(record=>!overrides.has(record.id) && !removed.has(record.id)),...saved.pieces.map(resolveCourseRecord)];
 }
 
 export async function originalPdf(record,{read=getPdf,write=storePdf,request=fetch}={}) {

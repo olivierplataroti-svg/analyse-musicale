@@ -10,7 +10,7 @@ import {makeBackup,readBackup,mergeBackup} from './backup.js';
 import {isPdf,openPdf,pdfTitle,preparedScore,preparedScoreRevision,renderPdfPage} from './recognition/pdf.js';
 import {storePdf,removePdf,restorePdfs} from './pdf-store.js';
 import {applyChordEdits,checkChordEdits} from './score-edits.js';
-import {courseLibrary,courseGroup,libraryRecords,originalPdf} from './course-library.js';
+import {courseLibrary,courseGroup,libraryRecords,originalPdf,resolveCourseRecord} from './course-library.js';
 
 await globalThis.musicRuntimeReady;
 
@@ -89,6 +89,7 @@ const setEmpty=empty=>{
   document.querySelector('.work-area').hidden=empty;
 };
 function parseRecord(record) {
+  record=resolveCourseRecord(record);
   if (record.type==='pdf') return {title:record.title,measures:[]};
   return record.type==='grid'?parseGrid(record.input,record.title,record.feel):parseXML(record.xml,record.filename);
 }
@@ -123,6 +124,7 @@ function revisedBoundaries(phrases,previous,incoming) {
   });
 }
 async function loadPiece(record,{preserveView=false}={}) {
+  if (record) record=resolveCourseRecord(record);
   const previousView=preserveView?{...state}:null;
   const previousScroll=preserveView?$('score-scroll').scrollTop:0;
   const serial=++openSequence;
@@ -137,7 +139,7 @@ async function loadPiece(record,{preserveView=false}={}) {
     return;
   }
   let incoming;
-  if (record.sourcePdf && (record.preparedRevision ?? 0)<preparedScoreRevision) {
+  if (record.sourcePdf && !record.preparedCourse && (record.preparedRevision ?? 0)<preparedScoreRevision) {
     try {
       const file=await originalPdf(record);
       if (serial!==openSequence) return;
@@ -748,7 +750,7 @@ function libraryDialog() {
     </section>`);
 }
 async function downloadBackup() {
-  const data=saved;
+  const data={...saved,pieces:saved.pieces.map(resolveCourseRecord)};
   const pdfs=await Promise.all(data.pieces.filter(record=>record.sourcePdf).map(async record=>{
     const file=await originalPdf(record);
     if (!file) throw Error(`Le PDF original de « ${recordTitle(record)} » est introuvable.`);

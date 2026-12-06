@@ -3,6 +3,7 @@ const kinds={
   '':'major',maj:'major',m:'minor',min:'minor','-':'minor',
   '5':'power','6':'major-sixth',m6:'minor-sixth','6/9':'major-sixth','m6/9':'minor-sixth',
   '7':'dominant',maj7:'major-seventh',m7:'minor-seventh',mmaj7:'major-minor',
+  mmaj9:'major-minor',mmaj11:'major-minor',mmaj13:'major-minor',
   '9':'dominant-ninth',maj9:'major-ninth',m9:'minor-ninth',
   '11':'dominant-11th',maj11:'major-11th',m11:'minor-11th',
   '13':'dominant-13th',maj13:'major-13th',m13:'minor-13th',
@@ -31,12 +32,16 @@ export function parseChordSymbol(value,options) {
   if (!match) return null;
   const [,step,alter,suffix,bassStep,bassAlter]=match;
   const quality=suffix.replace(/[(),]/g,'');
-  const base=/^(mmaj7|maj(?:13|11|9|7)?|m6\/9|m(?:13|11|9|7|6)?|dim7?|aug7?|sus[24]?|6\/9|13|11|9|7|6|5)?/.exec(quality)[0];
+  const base=/^(mmaj(?:13|11|9|7)|maj(?:13|11|9|7)?|m6\/9|m(?:13|11|9|7|6)?|dim7?|aug7?|sus[24]?|6\/9|13|11|9|7|6|5)?/.exec(quality)[0];
   const tail=quality.slice(base.length);
   if (!/^(?:(?:add|omit|no|sus|[#b])(?:13|11|[245679])|alt|aug|dim)*$/.test(tail) || !(base in kinds)) return null;
   const degrees=[...tail.matchAll(/(add|omit|no|[#b])(13|11|[245679])/g)].map(([,prefix,n])=>({
     value:Number(n),alter:accidentals[prefix]??0,type:prefix==='add'?'add':prefix==='omit'||prefix==='no'?'subtract':'alter'
   }));
+  const minorMajor=/^mmaj(9|11|13)$/.exec(base);
+  if (minorMajor) for (const value of [9,11,13].filter(n=>n<=Number(minorMajor[1]))) {
+    if (!degrees.some(degree=>degree.value===value)) degrees.unshift({value,alter:0,type:'add'});
+  }
   let kind=kinds[base];
   if (base==='m7' && tail==='b5') kind='half-diminished';
   if (tail.startsWith('sus')) kind=tail==='sus2'?'suspended-second':'suspended-fourth';

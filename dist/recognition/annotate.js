@@ -124,6 +124,20 @@ const place = (id) => {
   return m && { page: +m[1], x: +m[2], y: +m[3] }
 }
 
+export function staffAnchors(byStaff,staffs,page,index) {
+  if (index===undefined) return [];
+  const anchors=[...(byStaff.get(`${page}/${index}`) ?? [])];
+  const covered=new Set(anchors.map(anchor=>anchor.el.parentNode));
+  const system=staffs[index]?.[4];
+  // An empty melody staff can still have chord symbols above it. Use the other
+  // piano staff for those measures, retaining the melody anchors where present.
+  if (system!==undefined) staffs.forEach((staff,other)=>{
+    if (other===index || staff[4]!==system) return;
+    anchors.push(...(byStaff.get(`${page}/${other}`) ?? []).filter(anchor=>!covered.has(anchor.el.parentNode)));
+  });
+  return anchors.sort((a,b)=>a.x-b.x);
+}
+
 /**
  * Annotate the MusicXML document in place. Returns what it added: {title, lyrics, chords}.
  * `text[p]` is the token list of page p.
@@ -213,7 +227,7 @@ export function annotate(doc, text, {chordsOnly=false}={}) {
 
       // A tempo stands above its staff, perhaps beside other text on the same line.
       const tempo = !chordsOnly && nearerBelow && below[0] < 12 * unit(below[1]) && readTempo(line)
-      const anchors = byStaff.get(`${page}/${below?.[1]}`) ?? []
+      const anchors = staffAnchors(byStaff,staffs,page,below?.[1])
       if (tempo && anchors.length) {
         const { anchor } = under(anchors, tempo.x, unit(below[1]))
         anchor.el.parentNode.insertBefore(tempoMark(doc, tempo), anchor.el)
